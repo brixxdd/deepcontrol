@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# PyInstaller
+build/
+dist/
+
+# Entornos virtuales
+.venv-build/
+venv/
+
+# Datos locales del usuario (nunca se suben: contienen la API Key)
+.deepcontrol/
+~/.deepcontrol/
+
+# Varios
+skills-lock.json
+.agents/
+*.log
+.DS_Store

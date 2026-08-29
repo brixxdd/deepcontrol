@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepControl · Gasto API DeepSeek</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Fondo decorativo (liquid glass) -->
+  <div class="bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <div class="app">
+
+    <!-- Cabecera -->
+    <header class="glass header">
+      <div class="brand">
+        <div class="logo">◈</div>
+        <div class="brand-text">
+          <h1>DeepControl</h1>
+          <p>Control de gastos · API DeepSeek</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="lastSync" class="chip">Última sincronización: —</span>
+        <button id="btnSync" class="btn btn-ghost" onclick="doSync()">⟳ Sincronizar</button>
+      </div>
+    </header>
+
+    <!-- Pestañas -->
+    <nav class="tabs glass">
+      <button class="tab active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
+      <button class="tab" data-tab="register" onclick="switchTab('register')">Registrar</button>
+      <button class="tab" data-tab="projections" onclick="switchTab('projections')">Proyecciones</button>
+      <button class="tab" data-tab="settings" onclick="switchTab('settings')">Configuración</button>
+    </nav>
+
+    <main>
+      <!-- ==================== DASHBOARD ==================== -->
+      <section id="tab-dashboard" class="panel active">
+        <div class="metrics-grid">
+          <div class="card metric" id="card-balance">
+            <span class="metric-label">Saldo actual</span>
+            <span class="metric-value" id="mBalance">—</span>
+            <span class="metric-sub" id="balanceSource">cargando…</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Gasto total</span>
+            <span class="metric-value" id="mSpent">—</span>
+            <span class="metric-sub">todos los registros</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Requests totales</span>
+            <span class="metric-value" id="mRequests">—</span>
+            <span class="metric-sub">llamadas a la API</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Tokens totales</span>
+            <span class="metric-value" id="mTokens">—</span>
+            <span class="metric-sub">entrada + salida + caché</span>
+          </div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-title">Gasto diario · últimos 7 días</div>
+          <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ==================== REGISTRAR ==================== -->
+      <section id="tab-register" class="panel">
+        <div class="card">
+          <div class="card-title">Registrar uso del día</div>
+          <form id="recordForm" class="form-grid">
+            <label>Fecha
+              <input type="date" id="f_fecha" required>
+            </label>
+            <label>Modelo
+              <select id="f_modelo">
+                <option>Flash</option>
+                <option>Pro</option>
+                <option>Vision Exp</option>
+              </select>
+            </label>
+            <label>Tokens entrada
+              <input type="number" id="f_tin" min="0" step="1" value="0">
+            </label>
+            <label>Tokens salida
+              <input type="number" id="f_tout" min="0" step="1" value="0">
+            </label>
+            <label>Cache hit
+              <input type="number" id="f_chit" min="0" step="1" value="0">
+            </label>
+            <label>Cache miss
+              <input type="number" id="f_cmiss" min="0" step="1" value="0">
+            </label>
+            <label>Costo (USD)
+              <input type="number" id="f_costo" min="0" step="0.000001" value="0" placeholder="vacío = auto">
+            </label>
+            <div class="form-actions">
+              <button type="button" class="btn" onclick="calcCost()">🧮 Calcular costo</button>
+              <button type="submit" class="btn btn-primary">Guardar registro</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Últimos registros</div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Fecha</th><th>Modelo</th><th>In</th><th>Out</th>
+                  <th>Cache hit</th><th>Cache miss</th><th>Costo</th>
+                  <th>Origen</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="recordsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PROYECCIONES ==================== -->
+      <section id="tab-projections" class="panel">
+        <div class="card traffic">
+          <div class="traffic-light" id="trafficLight">
+            <span class="tl tl-green"></span>
+            <span class="tl tl-yellow"></span>
+            <span class="tl tl-red"></span>
+          </div>
+          <div>
+            <div class="metric-value" id="pSummary">—</div>
+            <div class="metric-sub" id="pSummarySub">—</div>
+          </div>
+        </div>
+
+        <div class="metrics-grid small">
+          <div class="card metric">
+            <span class="metric-label">Gasto promedio / día (7d)</span>
+            <span class="metric-value" id="pAvg">—</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Días restantes estimados</span>
+            <span class="metric-value" id="pDays">—</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Gasto estimado (14 días)</span>
+            <span class="metric-value" id="pSpent">—</span>
+          </div>
+          <div class="card metric">
+            <span class="metric-label">Saldo en 14 días</span>
+            <span class="metric-value" id="pBalance">—</span>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <div class="card-title">Tendencia de gasto · últimos 30 días</div>
+          <div class="chart-wrap"><canvas id="chartLine"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ==================== CONFIGURACIÓN ==================== -->
+      <section id="tab-settings" class="panel">
+        <div class="card">
+          <div class="card-title">Configuración</div>
+          <div class="form-grid">
+            <label>API Key
+              <div class="row-inline">
+                <input type="password" id="s_key" placeholder="sk-..." class="grow">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="toggleKey()">Mostrar</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="saveKey()">Guardar</button>
+              </div>
+            </label>
+            <label>Saldo inicial (USD)
+              <input type="number" id="s_balance" step="0.01" min="0">
+            </label>
+            <label>Modelo por defecto
+              <select id="s_model">
+                <option>Flash</option>
+                <option>Pro</option>
+                <option>Vision Exp</option>
+              </select>
+            </label>
+            <label class="check-line">
+              <input type="checkbox" id="s_autosync" checked>
+              <span>Sincronizar con la API al abrir</span>
+            </label>
+          </div>
+
+          <div class="card-title small">Precios por millón de tokens (USD)</div>
+          <div class="prices-grid" id="pricesGrid"></div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" onclick="saveSettings()">Guardar configuración</button>
+            <button class="btn" onclick="verifyApi()">Verificar conexión</button>
+            <button class="btn" onclick="exportData()">Exportar datos</button>
+            <button class="btn btn-danger" onclick="clearData()">Borrar todos los datos</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal inicial (pide API Key si no hay) -->
+  <div id="overlay" class="overlay hidden">
+    <div class="glass modal">
+      <h2>Bienvenido a DeepControl</h2>
+      <p>Ingresa tu API Key de DeepSeek para consultar el saldo real y
+         sincronizar el uso. Si no la tienes, puedes usar el modo manual.</p>
+      <div class="row-inline">
+        <input type="password" id="m_key" placeholder="sk-..." class="grow">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleKeyModal()">Mostrar</button>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveInitialKey()">Guardar y continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indicador de carga global -->
+  <div id="spinner" class="spinner hidden"></div>
+
+  <!-- Notificaciones toast -->
+  <div id="toasts" class="toasts"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Puente de Eel: expone las funciones de Python en window.eel -->
+  <script src="/eel.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
